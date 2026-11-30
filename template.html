@@ -329,10 +329,14 @@ const SCALE_DESC = {
 const state = {
   from: Math.max(FIRST_DAY, LAST_DAY - 364), to: LAST_DAY,
   hex: 100, measure: "total",
-  scale: "linear", palette: "viridis", opacity: 0.4, range: null, lock: false,
+  scale: "linear", palette: "viridis", opacity: 0.4, range: [10, 50], lock: false,
   types: META.typeDefaults.slice(),
   districts: [false, false, false, false, false, false, true, false],   // index 0 = outside all districts
 };
+// Default color range per hex size and measure; anything not listed starts on Auto.
+const DEFAULT_RANGES = { "100:total": [10, 50] };
+const defaultRange = () => { const r = DEFAULT_RANGES[state.hex + ":" + state.measure]; return r ? r.slice() : null; };
+const sameRange = (a, b) => !!a && !!b && a[0] === b[0] && a[1] === b[1];
 const DEFAULTS = JSON.parse(JSON.stringify(state));   // snapshot before the URL hash is applied
 let RID, DAY, X, Y, T, D, N = META.n;
 let monthStart = [];          // day index where each month starts
@@ -351,6 +355,8 @@ function readHash() {
   if (SCALE_DESC[h.get("sc")]) state.scale = h.get("sc");
   if (PALETTES[h.get("pal")]) state.palette = h.get("pal");
   if (h.get("op")) { const o = +h.get("op"); if (o >= 10 && o <= 100) state.opacity = o / 100; }
+  state.range = defaultRange();
+  if (h.get("range") === "auto") state.range = null;
   if (h.get("lo") && h.get("hi")) { const lo = +h.get("lo"), hi = +h.get("hi"); if (hi > lo && lo >= 0) state.range = [lo, hi]; }
   if (h.has("types")) { const on = h.get("types").split(",").filter(Boolean).map(Number); state.types = META.types.map((_, i) => on.includes(i)); }
   if (h.has("d")) { const on = h.get("d").split(",").filter(Boolean).map(Number); state.districts = state.districts.map((_, i) => on.includes(i)); }
@@ -358,7 +364,8 @@ function readHash() {
 function writeHash() {
   const h = new URLSearchParams({ from: dayToIso(state.from), to: dayToIso(state.to), d: state.districts.map((on, i) => on ? i : -1).filter(i => i >= 0).join(","),
     hex: state.hex, m: state.measure, sc: state.scale, pal: state.palette, op: Math.round(state.opacity * 100) });
-  if (state.range) { h.set("lo", state.range[0]); h.set("hi", state.range[1]); }
+  if (state.range) { if (!sameRange(state.range, defaultRange())) { h.set("lo", state.range[0]); h.set("hi", state.range[1]); } }
+  else if (defaultRange()) h.set("range", "auto");
   if (state.types.some((t, i) => t !== META.typeDefaults[i])) h.set("types", state.types.map((t, i) => t ? i : -1).filter(i => i >= 0).join(","));
   history.replaceState(null, "", "#" + h.toString());
 }
@@ -475,13 +482,13 @@ function computeBreaks(values) {
   return out;
 }
 const classOf = (v, br) => { let c = 0; while (c < br.length && v >= br[c]) c++; return c; };
-// Auto range: 10th to 98th percentile of the occupied cells, so a few extreme blocks don't wash out
+// Auto range: 10th to 90th percentile of the occupied cells, so a few extreme blocks don't wash out
 // the rest (anything outside shows in the end colors).
 function autoRange(values) {
   const pos = values.filter(v => v > 0).sort((a, b) => a - b);
   if (!pos.length) return [state.scale === "log" ? 1 : 0, 1];
   const pct = p => pos[Math.floor(p * (pos.length - 1))];
-  let hi = niceCeil(pct(0.98));
+  let hi = niceCeil(pct(0.90));
   let lo = niceFloor(pct(0.10));
   if (hi <= lo) hi = niceCeil(lo * 2 || 1);
   return [lo, hi];
@@ -816,13 +823,14 @@ function renderPresets() {
 function setSeg(id, value) {
   document.querySelectorAll(`#${id} button`).forEach(b => b.setAttribute("aria-pressed", b.dataset.v === String(value)));
 }
-// resetRange: the value's units change (hex size, measure...), so a custom color range no longer fits
+// resetRange: the value's units change (hex size, measure...), so a custom color range no longer fits;
+// go to that combination's default range (Auto where there is none)
 function bindSeg(id, key, conv = v => v, resetRange = false) {
   document.querySelectorAll(`#${id} button`).forEach(b => b.onclick = () => {
     const v = conv(b.dataset.v);
     if (state[key] === v) return;
     state[key] = v;
-    if (resetRange) state.range = null;
+    if (resetRange) state.range = defaultRange();
     update();
   });
 }
@@ -1008,10 +1016,10 @@ function renderScaleControls() {
     document.getElementById("sauto").setAttribute("aria-pressed", sc.auto);
     const what = "cells";
     document.getElementById("rangedesc").textContent = sc.auto
-      ? "Auto: 10th- to 98th-percentile cell, so a few extreme blocks don't wash out the rest."
+      ? "Auto: 10th- to 90th-percentile cell, so a few extreme blocks don't wash out the rest."
         + (sc.above ? ` ${fmt.format(sc.above)} ${sc.above === 1 ? what.slice(0, -1) + " is" : what + " are"} above the top and get${sc.above === 1 ? "s" : ""} the top color.` : "")
         + (sc.below ? ` ${fmt.format(sc.below)} ${sc.below === 1 ? what.slice(0, -1) + " is" : what + " are"} below the bottom and get${sc.below === 1 ? "s" : ""} the bottom color.` : "")
-      : `Custom range, kept when you change the time frame or districts.${sc.above ? ` ${fmt.format(sc.above)} ${sc.above === 1 ? what.slice(0, -1) + " is" : what + " are"} above the top.` : ""}`;
+      : `${sameRange(state.range, defaultRange()) ? `Default range for ${state.hex} m hexes; Auto uses the 10th- to 90th-percentile cell.` : "Custom range, kept when you change the time frame or districts."}${sc.above ? ` ${fmt.format(sc.above)} ${sc.above === 1 ? what.slice(0, -1) + " is" : what + " are"} above the top.` : ""}`;
   }
   const op = document.getElementById("opacity");
   op.value = Math.round(state.opacity * 100);
