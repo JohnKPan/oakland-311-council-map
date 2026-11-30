@@ -1,0 +1,1131 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Dumping by Council District</title>
+<meta name="description" content="Oakland 311 illegal-dumping reports binned into fixed-size hexagons and rolled up by City Council district, for any time frame.">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<style>
+:root {
+  color-scheme: light;
+  --surface: #fcfcfb;
+  --surface-2: #f3f2ef;
+  --border: #dddcd7;
+  --text: #0b0b0b;
+  --text-2: #52514e;
+  --text-3: #75746f;
+  --accent: #2a78d6;
+  --sel: #2a78d6;
+  --bar: #b9b8b2;
+  --outline: #1f1f1d;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    color-scheme: dark;
+    --surface: #1a1a19;
+    --surface-2: #242422;
+    --border: #3a3a37;
+    --text: #f0efec;
+    --text-2: #c3c2b7;
+    --text-3: #9a998f;
+    --accent: #3987e5;
+    --sel: #5598e7;
+    --bar: #55544f;
+    --outline: #f0efec;
+  }
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --surface: #1a1a19;
+  --surface-2: #242422;
+  --border: #3a3a37;
+  --text: #f0efec;
+  --text-2: #c3c2b7;
+  --text-3: #9a998f;
+  --accent: #3987e5;
+  --sel: #5598e7;
+  --bar: #55544f;
+  --outline: #f0efec;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; }
+body {
+  background: var(--surface); color: var(--text);
+  font: 14px/1.4 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  display: grid; grid-template-columns: 380px 1fr; height: 100vh;
+}
+aside { overflow-y: auto; border-right: 1px solid var(--border); padding: 16px 18px 24px; }
+#map { height: 100%; background: var(--surface-2); }
+h1 { font-size: 18px; margin: 0 0 4px; line-height: 1.25; }
+.headline { color: var(--text-2); margin: 0 0 14px; }
+.headline b { color: var(--text); font-variant-numeric: tabular-nums; }
+section { margin: 0 0 18px; }
+h2 { font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: .04em; color: var(--text-3); margin: 0 0 8px; }
+h2 .tools { float: right; text-transform: none; letter-spacing: 0; font-weight: 400; }
+.linkbtn { font: inherit; font-size: 12px; color: var(--accent); background: none; border: 0; padding: 0 0 0 8px; cursor: pointer; }
+.linkbtn:hover { text-decoration: underline; }
+.chips { display: flex; flex-wrap: wrap; gap: 6px; }
+button.chip, .seg button {
+  font: inherit; font-size: 13px; color: var(--text); background: var(--surface);
+  border: 1px solid var(--border); border-radius: 999px; padding: 4px 10px; cursor: pointer;
+}
+button.chip:hover, .seg button:hover { border-color: var(--text-3); }
+button.chip[aria-pressed="true"], .seg button[aria-pressed="true"] {
+  background: var(--accent); border-color: var(--accent); color: #fff;
+}
+.seg { display: inline-flex; border: 1px solid var(--border); border-radius: 8px; overflow: hidden; }
+.seg button { border: 0; border-radius: 0; border-right: 1px solid var(--border); padding: 5px 10px; }
+.seg button:last-child { border-right: 0; }
+.dates { display: flex; gap: 8px; align-items: center; margin-top: 8px; }
+.dates input, .range input {
+  font: inherit; font-size: 13px; color: var(--text); background: var(--surface);
+  border: 1px solid var(--border); border-radius: 6px; padding: 3px 6px; min-width: 0; flex: 1;
+}
+#hist { width: 100%; height: 70px; display: block; margin-top: 10px; cursor: crosshair; touch-action: none; user-select: none; }
+#hist .sel { fill: var(--sel); opacity: .14; }
+.hint { font-size: 12px; color: var(--text-3); margin: 4px 0 0; }
+.row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.field { margin-top: 10px; }
+.field > .sub { display: block; margin-bottom: 4px; }
+.sub { font-size: 12px; color: var(--text-3); }
+label.chk { display: flex; align-items: center; gap: 6px; font-size: 13px; padding: 2px 0; cursor: pointer; }
+label.chk .n { margin-left: auto; color: var(--text-3); font-variant-numeric: tabular-nums; }
+.advrow { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding-top: 10px; border-top: 1px solid var(--border); }
+label.chk.adv { font-weight: 600; }
+#reset { font: inherit; font-size: 12px; color: var(--text); background: var(--surface); border: 1px solid var(--border); border-radius: 6px; padding: 4px 10px; cursor: pointer; }
+#reset:hover { border-color: var(--text-3); }
+.range { display: flex; gap: 8px; align-items: center; }
+.range input { width: 80px; flex: 0 1 80px; }
+.range button { font: inherit; font-size: 12px; color: var(--text); background: var(--surface); border: 1px solid var(--border); border-radius: 6px; padding: 3px 8px; cursor: pointer; }
+.range button[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: #fff; }
+.palettes { display: flex; gap: 6px; flex-wrap: wrap; }
+.palettes button {
+  font: inherit; font-size: 12px; color: var(--text); background: var(--surface); cursor: pointer;
+  border: 1px solid var(--border); border-radius: 8px; padding: 4px 6px 4px 4px; display: flex; align-items: center; gap: 6px;
+}
+.palettes button i { display: block; width: 34px; height: 14px; border-radius: 4px; }
+.palettes button[aria-pressed="true"] { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
+input[type="range"] { flex: 1; accent-color: var(--accent); }
+#opval { width: 36px; text-align: right; font-variant-numeric: tabular-nums; font-size: 13px; }
+table { width: 100%; border-collapse: collapse; font-size: 13px; font-variant-numeric: tabular-nums; }
+th { text-align: right; font-weight: 600; font-size: 11px; color: var(--text-3); padding: 4px 4px 6px; border-bottom: 1px solid var(--border); }
+th:first-child, td:first-child, th:nth-child(2), td.dname { text-align: left; }
+td { text-align: right; padding: 6px 4px; border-bottom: 1px solid var(--border); }
+td.cb { width: 22px; padding-right: 0; }
+tbody tr { cursor: pointer; }
+tbody tr:hover, tbody tr.active { background: var(--surface-2); }
+tbody tr.off td:not(.cb) { color: var(--text-3); }
+tbody tr.off .sharebar { opacity: .35; }
+.dname b { display: block; }
+.dname span { color: var(--text-3); font-size: 12px; }
+.sharebar { display: block; height: 4px; border-radius: 2px; background: var(--accent); margin-top: 3px; margin-left: auto; }
+.legend { display: flex; flex-direction: column; gap: 4px; }
+.legend .ramp { display: flex; gap: 2px; height: 12px; }
+.legend .ramp i { flex: 1; }
+.legend .ramp i:first-child { border-radius: 4px 0 0 4px; }
+.legend .ramp i:last-child { border-radius: 0 4px 4px 0; }
+.legend .ramp.grad { border-radius: 4px; }
+.legend .ticks { display: flex; font-size: 11px; color: var(--text-2); font-variant-numeric: tabular-nums; }
+.legend .ticks span { flex: 1; }
+.legend .ticks.cont { justify-content: space-between; }
+.legend .ticks.cont span { flex: 0 0 auto; }
+.notes { font-size: 12px; color: var(--text-3); }
+.notes p { margin: 0 0 6px; }
+a { color: var(--accent); }
+#tip {
+  position: absolute; z-index: 1000; pointer-events: none; display: none;
+  background: var(--surface); color: var(--text); border: 1px solid var(--border);
+  border-radius: 8px; padding: 8px 10px; font-size: 12px; box-shadow: 0 4px 14px rgba(0,0,0,.18);
+  min-width: 170px; font-variant-numeric: tabular-nums;
+}
+#tip b { font-size: 13px; }
+.leaflet-popup-content-wrapper, .leaflet-popup-tip { background: var(--surface); color: var(--text); box-shadow: 0 4px 14px rgba(0,0,0,.25); }
+.leaflet-container a.leaflet-popup-close-button { color: var(--text-3); }
+.leaflet-popup-content { margin: 10px 14px; font-size: 12px; min-width: 190px; font-variant-numeric: tabular-nums; }
+.hexpop b { font-size: 13px; }
+.hexpop .tl { display: flex; gap: 12px; color: var(--text-2); }
+.hexpop .tl span:last-child { margin-left: auto; }
+.hexpop .links { margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--border); display: flex; flex-direction: column; gap: 3px; }
+.hexpop .links > a { font-weight: 600; font-size: 13px; }
+.hexpop .reps { margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--border); }
+.hexpop .reps ul { list-style: none; margin: 4px 0 0; padding: 0 4px 0 0; max-height: 260px; overflow-y: auto; }
+.hexpop .reps li { padding: 6px 0; border-bottom: 1px solid var(--border); }
+.hexpop .reps li:last-child { border-bottom: 0; }
+.hexpop .r1 { display: flex; justify-content: space-between; gap: 8px; font-weight: 600; color: var(--text); }
+.hexpop .r1 a { font-weight: 400; font-size: 11px; }
+.hexpop .r2 { color: var(--text-2); }
+.hexpop .r3 { color: var(--text-3); }
+.hexpop .ld { font-style: italic; }
+.hexpop .more { font: inherit; font-size: 12px; color: var(--text); background: var(--surface); border: 1px solid var(--border); border-radius: 6px; padding: 3px 10px; margin-top: 6px; cursor: pointer; }
+.hexpop .err { margin-top: 4px; }
+#tip .tl { display: flex; gap: 12px; color: var(--text-2); }
+#tip .tl span:last-child { margin-left: auto; }
+.mapwrap { position: relative; }
+.dlabel-wrap { width: 0 !important; height: 0 !important; margin: 0 !important; background: none; border: 0; }
+.dlabel {
+  position: absolute; transform: translate(-50%, -50%); white-space: nowrap;
+  background: var(--surface); color: var(--text); border: 2px solid var(--outline);
+  border-radius: 999px; font: 600 12px/20px system-ui, sans-serif; text-align: center;
+  min-width: 28px; padding: 0 7px; box-shadow: 0 1px 4px rgba(0,0,0,.25);
+}
+.dlabel.off { opacity: .45; border-width: 1px; box-shadow: none; }
+.dlabel span { font-weight: 400; color: var(--text-2); margin-left: 5px; font-variant-numeric: tabular-nums; }
+.loading { position: absolute; inset: 0; display: grid; place-items: center; z-index: 900; background: var(--surface-2); color: var(--text-2); }
+.hex-canvas { pointer-events: none; }
+@media (prefers-color-scheme: dark) {
+  .detail-tiles { filter: invert(1) hue-rotate(180deg) brightness(.8) contrast(.9) saturate(.5); }
+}
+.leaflet-container { font: inherit; }
+@media (max-width: 760px) {
+  body { display: block; height: auto; }
+  .mapwrap { height: 62vh; }
+  aside { border-right: 0; border-top: 1px solid var(--border); padding: 14px 16px 28px; }
+}
+</style>
+</head>
+<body>
+<aside>
+  <h1>Illegal dumping reports by Oakland Council District</h1>
+  <p class="headline" id="headline">Loading…</p>
+
+  <section>
+    <h2>Time frame</h2>
+    <div class="chips" id="presets"></div>
+    <div class="dates">
+      <input type="date" id="from" aria-label="From date">
+      <span class="sub">to</span>
+      <input type="date" id="to" aria-label="To date">
+    </div>
+    <svg id="hist" role="img" aria-label="Reports per month; drag to choose a time frame"></svg>
+    <p class="hint" id="histhint">Reports per month. Drag across the bars to pick a range.</p>
+  </section>
+
+  <section>
+    <h2>Council districts <span class="tools"><button class="linkbtn" id="dall">All</button><button class="linkbtn" id="dnone">None</button></span></h2>
+    <table>
+      <thead><tr><th></th><th>District</th><th>Reports</th><th>Share</th><th>Per sq mi</th><th>Per month</th></tr></thead>
+      <tbody id="dtable"></tbody>
+    </table>
+    <p class="hint">Tick districts to show them on the map. Click a name to zoom to it. Share is of all reports citywide.</p>
+  </section>
+
+  <section class="legend">
+    <div class="sub" id="legendtitle"></div>
+    <div class="ramp" id="ramp"></div>
+    <div class="ticks" id="ticks"></div>
+    <p class="hint">Zoom all the way in to see each report as a dot; click a dot for its reports.</p>
+  </section>
+
+  <section>
+    <div class="advrow">
+      <label class="chk adv"><input type="checkbox" id="advtoggle"> Advanced mode</label>
+      <button id="reset" title="Time frame, districts, hex size, colors and report types back to their defaults">Reset to defaults</button>
+    </div>
+  </section>
+
+  <div id="advanced" hidden>
+  <section>
+    <h2>Map</h2>
+    <div id="hexopts" class="field" style="margin-top:0">
+      <span class="sub">Hex size (side to side)</span>
+      <div class="seg" id="hexsize">
+        <button data-v="50">50 m</button><button data-v="100">100 m</button><button data-v="250">250 m</button><button data-v="500">500 m</button><button data-v="1000">1 km</button>
+      </div>
+      <p class="hint" id="hexdesc"></p>
+    </div>
+    <div class="field">
+      <div class="seg" id="measure">
+        <button data-v="total">Total</button><button data-v="month">Avg per month</button>
+      </div>
+    </div>
+  </section>
+
+  <section>
+    <h2>Colors</h2>
+    <div class="field" style="margin-top:0">
+      <span class="sub">Scale</span>
+      <div class="seg" id="scale">
+        <button data-v="linear">Linear</button><button data-v="sqrt">Square root</button><button data-v="log">Log</button><button data-v="quantile">Quantile</button>
+      </div>
+      <p class="hint" id="scaledesc"></p>
+    </div>
+    <div class="field" id="rangefield">
+      <span class="sub">Range</span>
+      <div class="range">
+        <input type="number" id="smin" aria-label="Color scale minimum" step="any" min="0">
+        <span class="sub">to</span>
+        <input type="number" id="smax" aria-label="Color scale maximum" step="any" min="0">
+        <button id="sauto">Auto</button>
+      </div>
+      <p class="hint" id="rangedesc"></p>
+    </div>
+    <div class="field" id="lockfield" hidden>
+      <label class="chk"><input type="checkbox" id="lock"> Lock class breaks when the time frame changes</label>
+    </div>
+    <div class="field">
+      <span class="sub">Palette</span>
+      <div class="palettes" id="palettes"></div>
+    </div>
+    <div class="field">
+      <span class="sub">Opacity</span>
+      <div class="row"><input type="range" id="opacity" min="10" max="100" step="5" aria-label="Fill opacity"><span id="opval"></span></div>
+    </div>
+  </section>
+
+  <section>
+    <h2>Report type</h2>
+    <div id="types"></div>
+  </section>
+
+  <section class="notes" id="notes"></section>
+  </div>
+</aside>
+<div class="mapwrap">
+  <div id="map"></div>
+  <div class="loading" id="loading">Unpacking reports…</div>
+  <div id="tip"></div>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script id="tickets" type="application/octet-stream">__TICKETS_B64__</script>
+<script>
+const META = /*__META__*/null;
+const DISTRICTS = /*__DISTRICTS__*/null;
+
+const DAY_MS = 86400000;
+const EPOCH_MS = Date.parse(META.epoch + "T00:00:00Z");
+const LAST_DAY = Math.round((Date.parse(META.last + "T00:00:00Z") - EPOCH_MS) / DAY_MS);
+const FIRST_DAY = Math.round((Date.parse(META.first + "T00:00:00Z") - EPOCH_MS) / DAY_MS);
+const SQRT3 = Math.sqrt(3);
+const fmt = new Intl.NumberFormat("en-US");
+const fmt1 = new Intl.NumberFormat("en-US", { maximumFractionDigits: 1 });
+const fmt2 = new Intl.NumberFormat("en-US", { maximumFractionDigits: 2 });
+const MONTHS = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
+
+const dayToIso = d => new Date(EPOCH_MS + d * DAY_MS).toISOString().slice(0, 10);
+const isoToDay = s => Math.round((Date.parse(s + "T00:00:00Z") - EPOCH_MS) / DAY_MS);
+const prettyDate = d => { const t = new Date(EPOCH_MS + d * DAY_MS); return `${MONTHS[t.getUTCMonth()]} ${t.getUTCDate()}, ${t.getUTCFullYear()}`; };
+const cssVar = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+const dark = matchMedia("(prefers-color-scheme: dark)").matches;
+const numFmt = v => Math.abs(v) >= 100 ? fmt.format(Math.round(v)) : Math.abs(v) >= 1 ? fmt1.format(v) : fmt2.format(v);
+
+// Sequential palettes, listed low -> high for a light map (light -> dark). On a dark map they are
+// reversed so low values recede into the dark background and high values stand out.
+const PALETTES = {
+  blue:    { name: "Blue",    stops: ["#cde2fb", "#9ec5f4", "#6da7ec", "#3987e5", "#256abf", "#184f95", "#0d366b"] },
+  heat:    { name: "Heat",    stops: ["#ffffb2", "#fed976", "#feb24c", "#fd8d3c", "#f03b20", "#bd0026", "#800026"] },
+  viridis: { name: "Viridis", stops: ["#fde725", "#90d743", "#35b779", "#21918c", "#31688e", "#443983", "#440154"] },
+  magma:   { name: "Magma",   stops: ["#fcfdbf", "#feb078", "#f1605d", "#b73779", "#721f81", "#2c115f", "#000004"] },
+};
+const SCALE_DESC = {
+  linear: "Linear: color is proportional to the count. Hot spots stand out; quieter cells sit near the bottom of the ramp.",
+  sqrt: "Square root: spreads the many low-count cells apart while keeping hot spots distinct.",
+  log: "Log: each step is a multiple (1, 10, 100…). Shows differences among quiet areas best.",
+  quantile: "Quantile: six classes with roughly equal numbers of cells each, so every color is used. Breaks change with the data unless locked.",
+};
+
+// ---------- state ----------
+const state = {
+  from: Math.max(FIRST_DAY, LAST_DAY - 364), to: LAST_DAY,
+  hex: 100, measure: "total",
+  scale: "linear", palette: "viridis", opacity: 0.4, range: null, lock: false,
+  types: META.typeDefaults.slice(),
+  districts: [false, false, false, false, false, false, true, false],   // index 0 = outside all districts
+};
+const DEFAULTS = JSON.parse(JSON.stringify(state));   // snapshot before the URL hash is applied
+let RID, DAY, X, Y, T, D, N = META.n;
+let monthStart = [];          // day index where each month starts
+const lockedBreaks = {};
+let agg = null;               // last aggregate
+let scaleObj = null;          // current color scale
+
+const clampDay = d => Math.min(LAST_DAY, Math.max(FIRST_DAY, d));
+function readHash() {
+  const h = new URLSearchParams(location.hash.slice(1));
+  if (h.get("from")) { const d = isoToDay(h.get("from")); if (!isNaN(d)) state.from = clampDay(d); }
+  if (h.get("to")) { const d = isoToDay(h.get("to")); if (!isNaN(d)) state.to = clampDay(d); }
+  if (state.from > state.to) [state.from, state.to] = [state.to, state.from];
+  if (["50","100","250","500","1000"].includes(h.get("hex"))) state.hex = +h.get("hex");
+  if (["total","month"].includes(h.get("m"))) state.measure = h.get("m");
+  if (SCALE_DESC[h.get("sc")]) state.scale = h.get("sc");
+  if (PALETTES[h.get("pal")]) state.palette = h.get("pal");
+  if (h.get("op")) { const o = +h.get("op"); if (o >= 10 && o <= 100) state.opacity = o / 100; }
+  if (h.get("lo") && h.get("hi")) { const lo = +h.get("lo"), hi = +h.get("hi"); if (hi > lo && lo >= 0) state.range = [lo, hi]; }
+  if (h.has("types")) { const on = h.get("types").split(",").filter(Boolean).map(Number); state.types = META.types.map((_, i) => on.includes(i)); }
+  if (h.has("d")) { const on = h.get("d").split(",").filter(Boolean).map(Number); state.districts = state.districts.map((_, i) => on.includes(i)); }
+}
+function writeHash() {
+  const h = new URLSearchParams({ from: dayToIso(state.from), to: dayToIso(state.to), d: state.districts.map((on, i) => on ? i : -1).filter(i => i >= 0).join(","),
+    hex: state.hex, m: state.measure, sc: state.scale, pal: state.palette, op: Math.round(state.opacity * 100) });
+  if (state.range) { h.set("lo", state.range[0]); h.set("hi", state.range[1]); }
+  if (state.types.some((t, i) => t !== META.typeDefaults[i])) h.set("types", state.types.map((t, i) => t ? i : -1).filter(i => i >= 0).join(","));
+  history.replaceState(null, "", "#" + h.toString());
+}
+
+// ---------- data ----------
+async function loadData() {
+  const txt = document.getElementById("tickets").textContent.trim();
+  const bin = atob(txt);
+  const bytes = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+  const stream = new Blob([bytes]).stream().pipeThrough(new DecompressionStream("gzip"));
+  const buf = await new Response(stream).arrayBuffer();
+  const ridDelta = new Int32Array(buf, 0, N);           // request IDs, stored as differences
+  RID = new Uint32Array(N);
+  for (let i = 0, acc = 0; i < N; i++) { acc += ridDelta[i]; RID[i] = acc; }
+  DAY = new Uint16Array(buf, 4 * N, N);
+  X = new Int16Array(buf, 6 * N, N);
+  Y = new Int16Array(buf, 8 * N, N);
+  T = new Uint8Array(buf, 10 * N, N);
+  D = new Uint8Array(buf, 11 * N, N);
+  const f = new Date(EPOCH_MS + FIRST_DAY * DAY_MS);
+  let y = f.getUTCFullYear(), m = f.getUTCMonth();
+  while (true) {
+    const d = Math.round((Date.UTC(y, m, 1) - EPOCH_MS) / DAY_MS);
+    if (d > LAST_DAY) break;
+    monthStart.push(d);
+    if (++m === 12) { m = 0; y++; }
+  }
+}
+function lowerBound(v) { let lo = 0, hi = N; while (lo < hi) { const mid = (lo + hi) >> 1; if (DAY[mid] < v) lo = mid + 1; else hi = mid; } return lo; }
+
+// pointy-top axial hex coords, size = circumradius in metres
+function hexOf(x, y, s) {
+  const qf = (SQRT3 / 3 * x - y / 3) / s, rf = (2 / 3 * y) / s, sf = -qf - rf;
+  let q = Math.round(qf), r = Math.round(rf); const s3 = Math.round(sf);
+  const dq = Math.abs(q - qf), dr = Math.abs(r - rf), ds = Math.abs(s3 - sf);
+  if (dq > dr && dq > ds) q = -r - s3; else if (dr > ds) r = -q - s3;
+  return [q, r];
+}
+const hexKey = (q, r) => (q + 4096) * 8192 + (r + 4096);
+
+// dist[] counts every district (for the table); hex bins, type counts and the headline total
+// only include the ticked districts.
+function aggregate() {
+  const lo = lowerBound(state.from), hi = lowerBound(state.to + 1);
+  const s = state.hex / SQRT3;
+  const bins = new Map();
+  const dist = new Float64Array(8), types = new Float64Array(META.types.length);
+  const on = state.types, dOn = state.districts;
+  for (let i = lo; i < hi; i++) {
+    const t = T[i], di = D[i];
+    if (dOn[di]) types[t]++;
+    if (!on[t]) continue;
+    dist[di]++;
+    if (!dOn[di]) continue;
+    const x = X[i], y = Y[i];
+    const qf = (SQRT3 / 3 * x - y / 3) / s, rf = (2 / 3 * y) / s, sf = -qf - rf;
+    let q = Math.round(qf), r = Math.round(rf); const s3 = Math.round(sf);
+    const dq = Math.abs(q - qf), dr = Math.abs(r - rf), ds = Math.abs(s3 - sf);
+    if (dq > dr && dq > ds) q = -r - s3; else if (dr > ds) r = -q - s3;
+    const k = (q + 4096) * 8192 + (r + 4096);
+    let b = bins.get(k);
+    if (!b) { b = { q, r, n: 0, t: new Uint32Array(META.types.length) }; bins.set(k, b); }
+    b.n++; b.t[t]++;
+  }
+  const days = state.to - state.from + 1;
+  const months = days / 30.4375;
+  const cityTotal = dist.reduce((a, b) => a + b, 0);
+  const total = dist.reduce((a, b, i) => a + (dOn[i] ? b : 0), 0);
+  return { bins, dist, types, total, cityTotal, days, months };
+}
+const measureOf = n => state.measure === "month" ? n / agg.months : n;
+
+// ---------- color scales ----------
+function niceNum(v) {
+  if (v <= 0) return 0;
+  const p = Math.pow(10, Math.floor(Math.log10(v)));
+  const m = v / p;
+  const step = m < 1.5 ? 1 : m < 2.25 ? 2 : m < 3.5 ? 2.5 : m < 7.5 ? 5 : 10;
+  return +(step * p).toPrecision(3);
+}
+function niceCeil(v) {
+  if (v <= 0) return 0;
+  const p = Math.pow(10, Math.floor(Math.log10(v)));
+  for (const s of [1, 2, 2.5, 5, 10]) if (s * p >= v * 0.999) return +(s * p).toPrecision(3);
+  return 10 * p;
+}
+function niceFloor(v) {
+  if (v <= 0) return 0;
+  const p = Math.pow(10, Math.floor(Math.log10(v)));
+  for (const s of [10, 5, 2.5, 2, 1]) if (s * p <= v * 1.001) return +(s * p).toPrecision(3);
+  return p;
+}
+const hexRgb = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16));
+function paletteStops() { const p = PALETTES[state.palette].stops.slice(); return dark ? p.reverse() : p; }
+function interp(stops, t) {
+  const x = Math.min(Math.max(t, 0), 1) * (stops.length - 1);
+  const i = Math.min(Math.floor(x), stops.length - 2), f = x - i;
+  const a = hexRgb(stops[i]), b = hexRgb(stops[i + 1]);
+  return `rgb(${a.map((v, k) => Math.round(v + (b[k] - v) * f)).join(",")})`;
+}
+// six classes from quantiles of the non-empty values
+function computeBreaks(values) {
+  if (!values.length) return [1, 2, 3, 4, 5];
+  const v = values.slice().sort((a, b) => a - b);
+  const q = p => v[Math.min(v.length - 1, Math.floor(p * v.length))];
+  const qs = values.length <= 8 ? [.15, .3, .5, .7, .85] : [.35, .6, .8, .92, .98];
+  const out = [];
+  for (const p of qs) {
+    let b = niceNum(q(p));
+    if (out.length && b <= out[out.length - 1]) b = niceNum(out[out.length - 1] * 1.6);
+    out.push(b);
+  }
+  return out;
+}
+const classOf = (v, br) => { let c = 0; while (c < br.length && v >= br[c]) c++; return c; };
+// Auto range: 5th to 98th percentile of the occupied cells, so a few extreme blocks don't wash out
+// the rest (anything outside shows in the end colors).
+function autoRange(values) {
+  const pos = values.filter(v => v > 0).sort((a, b) => a - b);
+  if (!pos.length) return [state.scale === "log" ? 1 : 0, 1];
+  const pct = p => pos[Math.floor(p * (pos.length - 1))];
+  let hi = niceCeil(pct(0.98));
+  let lo = niceFloor(pct(0.05));
+  if (hi <= lo) hi = niceCeil(lo * 2 || 1);
+  return [lo, hi];
+}
+const NBUCKET = 32;
+function buildScale(values) {
+  const stops = paletteStops();
+  if (state.scale === "quantile") {
+    const key = [state.hex, state.measure].join(":");
+    const br = state.lock && lockedBreaks[key] ? lockedBreaks[key] : (lockedBreaks[key] = computeBreaks(values));
+    const colors = [0, 1, 2, 3, 4, 5].map(i => interp(stops, i / 5));
+    return { type: "quantile", br, colors, index: v => classOf(v, br), auto: true };
+  }
+  const auto = autoRange(values);
+  let [lo, hi] = state.range || auto;
+  if (state.scale === "log" && lo <= 0) lo = auto[0] > 0 ? auto[0] : Math.min(1, hi / 10);
+  const f = state.scale === "log" ? Math.log10 : state.scale === "sqrt" ? Math.sqrt : v => v;
+  const inv = state.scale === "log" ? v => Math.pow(10, v) : state.scale === "sqrt" ? v => v * v : v => v;
+  const f0 = f(lo), f1 = f(hi);
+  const t = v => f1 === f0 ? 1 : Math.min(1, Math.max(0, (f(Math.max(v, lo)) - f0) / (f1 - f0)));
+  const colors = Array.from({ length: NBUCKET }, (_, i) => interp(stops, i / (NBUCKET - 1)));
+  const above = values.filter(v => v > hi).length, below = values.filter(v => v < lo).length;
+  return { type: "cont", lo, hi, t, inv: u => inv(f0 + u * (f1 - f0)), colors, above, below, auto: !state.range,
+           index: v => Math.round(t(v) * (NBUCKET - 1)) };
+}
+
+// ---------- map ----------
+const map = L.map("map", { zoomSnap: 0.5, maxZoom: 20 }).setView([37.79, -122.21], 12);
+map.createPane("hexPane").style.zIndex = 350;   // below the district outlines (overlayPane = 400)
+// Esri World Street Map at every zoom (real tiles to 19, enlarged at 20), tinted dark in dark mode.
+L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}", {
+  maxZoom: 20, maxNativeZoom: 19, className: "detail-tiles",
+  attribution: 'Basemap &copy; Esri, HERE, Garmin, USGS, &copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
+}).addTo(map);
+
+const HexLayer = L.Layer.extend({
+  onAdd(m) {
+    this._c = L.DomUtil.create("canvas", "hex-canvas leaflet-zoom-hide");
+    m.getPane("hexPane").appendChild(this._c);
+    m.on("moveend zoomend resize", this.redraw, this);
+    this.redraw();
+  },
+  onRemove(m) { L.DomUtil.remove(this._c); m.off("moveend zoomend resize", this.redraw, this); },
+  redraw() {
+    if (!this._map || !agg || !scaleObj) return;
+    const m = this._map, size = m.getSize(), pad = size.multiplyBy(0.3).round();
+    const w = size.x + 2 * pad.x, h = size.y + 2 * pad.y, dpr = window.devicePixelRatio || 1;
+    const c = this._c;
+    c.width = w * dpr; c.height = h * dpr; c.style.width = w + "px"; c.style.height = h + "px";
+    L.DomUtil.setPosition(c, m.containerPointToLayerPoint([-pad.x, -pad.y]));
+    const ctx = c.getContext("2d");
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.clearRect(0, 0, w, h);
+    const s = state.hex / SQRT3;
+    const p0 = m.latLngToContainerPoint([META.lat0, META.lon0]);
+    const p1 = m.latLngToContainerPoint([META.lat0, META.lon0 + 1000 / META.kx]);
+    const pxm = (p1.x - p0.x) / 1000;               // pixels per metre (conformal, so same in y)
+    const R = s * pxm, gap = R > 6 ? 0.8 : 0, r = Math.max(R - gap, 0.4);
+    const offs = [];
+    for (let k = 0; k < 6; k++) { const a = Math.PI / 180 * (60 * k - 30); offs.push([r * Math.cos(a), r * Math.sin(a)]); }
+    const sc = scaleObj;
+    const groups = sc.colors.map(() => new Path2D());
+    for (const b of agg.bins.values()) {
+      const cx = s * SQRT3 * (b.q + b.r / 2), cy = s * 1.5 * b.r;   // metres, y north
+      const pt = m.latLngToContainerPoint([META.lat0 + cy / META.ky, META.lon0 + cx / META.kx]);
+      const x = pt.x + pad.x, y = pt.y + pad.y;
+      if (x < -R || y < -R || x > w + R || y > h + R) continue;
+      const g = groups[sc.index(measureOf(b.n))];
+      g.moveTo(x + offs[0][0], y + offs[0][1]);
+      for (let k = 1; k < 6; k++) g.lineTo(x + offs[k][0], y + offs[k][1]);
+      g.closePath();
+    }
+    ctx.globalAlpha = state.opacity;
+    groups.forEach((g, i) => { ctx.fillStyle = sc.colors[i]; ctx.fill(g); });
+    this.drawDots(m, ctx, pad);
+  },
+  // Street level: every report that passes the filters as a dot; reports at the identical point
+  // (the city snaps many to an address or corner) share one dot labelled with the count.
+  drawDots(m, ctx, pad) {
+    this.dots = [];
+    if (m.getZoom() < DOT_ZOOM) return;
+    const bb = m.getBounds().pad(0.3);
+    const x0 = (bb.getWest() - META.lon0) * META.kx, x1 = (bb.getEast() - META.lon0) * META.kx;
+    const y0 = (bb.getSouth() - META.lat0) * META.ky, y1 = (bb.getNorth() - META.lat0) * META.ky;
+    const lo = lowerBound(state.from), hi = lowerBound(state.to + 1);
+    const pts = new Map();
+    for (let i = lo; i < hi; i++) {
+      const x = X[i], y = Y[i];
+      if (x < x0 || x > x1 || y < y0 || y > y1 || !state.types[T[i]] || !state.districts[D[i]]) continue;
+      const k = (x + 32768) * 65536 + (y + 32768);
+      let g = pts.get(k);
+      if (!g) { g = { x, y, idx: [] }; pts.set(k, g); }
+      g.idx.push(i);
+    }
+    ctx.globalAlpha = 1;
+    ctx.font = "600 10px system-ui, sans-serif";
+    ctx.textAlign = "center"; ctx.textBaseline = "middle";
+    const list = [...pts.values()].sort((a, b) => a.idx.length - b.idx.length);   // stacks drawn on top
+    for (const g of list) {
+      const lat = META.lat0 + g.y / META.ky, lng = META.lon0 + g.x / META.kx;
+      const p = m.latLngToContainerPoint([lat, lng]);
+      const n = g.idx.length, rad = n > 1 ? Math.min(6 + 2 * Math.sqrt(n), 15) : 4;
+      ctx.beginPath();
+      ctx.arc(p.x + pad.x, p.y + pad.y, rad, 0, 2 * Math.PI);
+      ctx.fillStyle = "#ffffff"; ctx.fill();
+      ctx.lineWidth = 1.5; ctx.strokeStyle = "#111111"; ctx.stroke();
+      if (n > 1) { ctx.fillStyle = "#111111"; ctx.fillText(n > 99 ? "99+" : String(n), p.x + pad.x, p.y + pad.y + 0.5); }
+      this.dots.push({ x: p.x, y: p.y, r: rad, idx: g.idx, latlng: [lat, lng] });
+    }
+  },
+});
+const hexLayer = new HexLayer();
+
+let distLayer, labelLayer, activeDistrict = null;
+function distStyle(f) {
+  const id = f.properties.id, on = state.districts[id];
+  const base = on
+    ? { color: cssVar("--outline"), weight: activeDistrict === id ? 4 : 2, opacity: 0.9, dashArray: null }
+    : { color: cssVar("--outline"), weight: 1, opacity: 0.35, dashArray: "4 4" };
+  return { ...base, fill: false };
+}
+
+const hoverHex = L.polygon([], { color: cssVar("--outline"), weight: 2, fill: false, interactive: false });
+const tip = document.getElementById("tip");
+// The hex (if any) under a map point: its bin, centre and corner points
+function hexAt(latlng) {
+  if (!agg) return null;
+  const x = (latlng.lng - META.lon0) * META.kx, y = (latlng.lat - META.lat0) * META.ky;
+  const s = state.hex / SQRT3;
+  const [q, r] = hexOf(x, y, s);
+  const b = agg.bins.get(hexKey(q, r));
+  if (!b) return null;
+  const cx = s * SQRT3 * (q + r / 2), cy = s * 1.5 * r;
+  const pts = [];
+  for (let k = 0; k < 6; k++) { const a = Math.PI / 180 * (60 * k + 30); pts.push([META.lat0 + (cy + s * Math.sin(a)) / META.ky, META.lon0 + (cx + s * Math.cos(a)) / META.kx]); }
+  return { b, q, r, center: [META.lat0 + cy / META.ky, META.lon0 + cx / META.kx], pts };
+}
+function hexInfo(b) {
+  const lines = META.types.map((name, i) => b.t[i] ? `<div class="tl"><span>${name}</span><span>${fmt.format(b.t[i])}</span></div>` : "").join("");
+  return `<b>${fmt.format(b.n)} report${b.n === 1 ? "" : "s"}</b> <span class="sub">· ${fmt1.format(b.n / agg.months)}/mo</span>
+    <div class="sub" style="margin:2px 0 6px">${state.hex >= 1000 ? state.hex / 1000 + " km" : state.hex + " m"} hex · ${prettyDate(state.from)} – ${prettyDate(state.to)}</div>${lines}`;
+}
+let popupOpen = false;
+const DOT_ZOOM = 19;   // individual report dots appear from this zoom in
+// The report dot (if any) under a screen point
+function dotAt(cp) {
+  if (map.getZoom() < DOT_ZOOM || !hexLayer.dots) return null;
+  let best = null, bestD = Infinity;
+  for (const d of hexLayer.dots) {
+    const dd = Math.hypot(d.x - cp.x, d.y - cp.y);
+    if (dd <= d.r + 4 && dd < bestD) { best = d; bestD = dd; }
+  }
+  return best;
+}
+function dotInfo(d) {
+  const n = d.idx.length, counts = META.types.map(() => 0);
+  d.idx.forEach(i => counts[T[i]]++);
+  const days = d.idx.map(i => DAY[i]);
+  const span = n > 1 ? `${shortDate(Math.min(...days))} – ${shortDate(Math.max(...days))}` : shortDate(days[0]);
+  const lines = META.types.map((name, i) => counts[i] ? `<div class="tl"><span>${name}</span><span>${fmt.format(counts[i])}</span></div>` : "").join("");
+  return `<b>${fmt.format(n)} report${n === 1 ? "" : "s"} at this spot</b><div class="sub" style="margin:2px 0 6px">${span}</div>${lines}`;
+}
+map.on("mousemove", e => {
+  if (popupOpen) return;
+  const d = dotAt(e.containerPoint);
+  map.getContainer().style.cursor = d ? "pointer" : "";
+  if (d) {
+    hoverHex.remove();
+    showTip(e.containerPoint, dotInfo(d) + `<div class="sub" style="margin-top:6px">Click for ${d.idx.length === 1 ? "this report" : "these reports"}</div>`);
+    return;
+  }
+  const h = hexAt(e.latlng);
+  if (!h) { hideTip(); return; }
+  hoverHex.setLatLngs(h.pts).addTo(map);
+  showTip(e.containerPoint, hexInfo(h.b));
+});
+map.on("mouseout", () => { if (!popupOpen) hideTip(); });
+map.on("click", e => {
+  const d = dotAt(e.containerPoint);
+  if (d) {
+    hideTip();
+    const ids = d.idx.slice().sort((a, b) => DAY[b] - DAY[a] || RID[b] - RID[a]);
+    openReports(d.latlng, dotInfo(d), ids, 19);
+  }
+});
+// Dot popup: summary, Google Maps links, then the reports (25 at a time, details fetched live)
+function openReports(center, headerHtml, ids, gzoom) {
+  const ll = `${center[0].toFixed(6)},${center[1].toFixed(6)}`;
+  const gmap = `https://www.google.com/maps/@?api=1&map_action=map&center=${ll}&zoom=${gzoom}`;
+  const sat = gmap + "&basemap=satellite";
+  const pano = `https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=${ll}`;
+  const el = document.createElement("div");
+  el.className = "hexpop";
+  el.innerHTML = `${headerHtml}
+    <div class="links"><a href="${gmap}" target="_blank" rel="noopener">Open in Google Maps</a>
+    <span><a href="${sat}" target="_blank" rel="noopener">Satellite</a> · <a href="${pano}" target="_blank" rel="noopener">Street View</a></span></div>
+    <div class="reps"><div class="sub">Reports, newest first</div><ul></ul>
+    <button class="more" hidden></button><div class="sub err" hidden></div></div>`;
+  const popup = L.popup({ maxWidth: 340, minWidth: 280, autoPanPadding: [20, 20] }).setLatLng(center).setContent(el).openOn(map);
+  const ul = el.querySelector("ul"), more = el.querySelector(".more"), err = el.querySelector(".err");
+  let shown = 0;
+  const PAGE = 25;
+  async function showMore() {
+    const next = ids.slice(shown, shown + PAGE);
+    shown += next.length;
+    ul.insertAdjacentHTML("beforeend", next.map(rowHtml).join(""));
+    const left = ids.length - shown;
+    more.hidden = left <= 0;
+    more.textContent = `Show ${Math.min(PAGE, left)} more (${fmt.format(left)} left)`;
+    popup.update();
+    try { await fetchDetails(next.map(i => RID[i])); }
+    catch (e) {
+      next.forEach(i => { if (!detailCache.has(RID[i])) detailCache.set(RID[i], false); });
+      err.hidden = false;
+      err.textContent = "Couldn't reach data.oaklandca.gov for addresses and status.";
+    }
+    next.forEach(i => { const li = ul.querySelector(`li[data-id="${RID[i]}"]`); if (li) li.outerHTML = rowHtml(i); });
+    popup.update();
+  }
+  more.onclick = showMore;
+  showMore();
+}
+
+// ---------- individual reports at a dot ----------
+// Address, status and close time come live from the city's open-data portal (public, CORS-enabled)
+const PORTAL = "https://data.oaklandca.gov/resource/quth-gb8e.json";
+const detailCache = new Map();   // requestid -> record, null (not found) or false (lookup failed)
+async function fetchDetails(ids) {
+  const need = ids.filter(id => !detailCache.has(id));
+  for (let k = 0; k < need.length; k += 50) {
+    const chunk = need.slice(k, k + 50);
+    const qs = new URLSearchParams({
+      $select: "requestid,datetimeinit,probaddress,status,datetimeclosed,source",
+      $where: `requestid in (${chunk.map(id => `'${id}'`).join(",")})`,
+      $limit: "100",
+    });
+    const res = await fetch(`${PORTAL}?${qs}`);
+    if (!res.ok) throw new Error("portal " + res.status);
+    for (const rec of await res.json()) detailCache.set(+rec.requestid, rec);
+    chunk.forEach(id => { if (!detailCache.has(id)) detailCache.set(id, null); });
+  }
+}
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const shortDate = d => { const t = new Date(EPOCH_MS + d * DAY_MS); return `${MONTHS[t.getUTCMonth()]} ${t.getUTCDate()}, ${t.getUTCFullYear()}`; };
+function clockTime(iso) {
+  const [h, m] = iso.slice(11, 16).split(":").map(Number);
+  return `${(h % 12) || 12}:${String(m).padStart(2, "0")} ${h < 12 ? "AM" : "PM"}`;
+}
+function statusText(rec) {
+  const st = String(rec.status || "").toUpperCase();
+  if (st === "CLOSED") {
+    if (!rec.datetimeclosed || !rec.datetimeinit) return "Closed";
+    const d = (Date.parse(rec.datetimeclosed) - Date.parse(rec.datetimeinit)) / DAY_MS;
+    return d < 1 ? "Closed same day" : `Closed in ${Math.round(d)} day${Math.round(d) === 1 ? "" : "s"}`;
+  }
+  if (st === "CANCEL") return "Cancelled";
+  if (["OPEN", "WOCREATE", "PENDING", "WIP"].includes(st)) return "Open";
+  return st ? st.charAt(0) + st.slice(1).toLowerCase() : "";
+}
+function rowHtml(i) {
+  const id = RID[i], rec = detailCache.get(id);
+  const addr = rec === undefined ? `<span class="ld">Loading address…</span>`
+    : rec === false ? "Address unavailable"
+    : rec === null ? "Not in the city's current data"
+    : esc(rec.probaddress || "No address");
+  const when = shortDate(DAY[i]) + (rec && rec.datetimeinit ? ", " + clockTime(rec.datetimeinit) : "");
+  const meta = [esc(META.types[T[i]]), rec && rec.status ? esc(statusText(rec)) : "", rec && rec.source ? esc(rec.source) : ""].filter(Boolean).join(" · ");
+  return `<li data-id="${id}"><div class="r1"><span>${when}</span>
+    <a href="${PORTAL}?requestid=${id}" target="_blank" rel="noopener" title="The city's record for this report (JSON)">#${id}</a></div>
+    <div class="r2">${meta}</div><div class="r3">${addr}</div></li>`;
+}
+map.on("popupopen", () => { popupOpen = true; });
+map.on("popupclose", () => { popupOpen = false; hoverHex.remove(); });
+function showTip(p, html) {
+  tip.innerHTML = html; tip.style.display = "block";
+  const W = map.getSize();
+  const tw = tip.offsetWidth, th = tip.offsetHeight;
+  tip.style.left = Math.min(p.x + 14, W.x - tw - 6) + "px";
+  tip.style.top = Math.min(p.y + 14, W.y - th - 6) + "px";
+}
+function hideTip() { tip.style.display = "none"; hoverHex.remove(); }
+
+const HOME = [[37.705, -122.335], [37.885, -122.115]];   // Oakland's land, without the bay inside D3/D7
+function buildDistricts() {
+  distLayer = L.geoJSON(DISTRICTS, {
+    style: distStyle,
+    interactive: false,
+  }).addTo(map);
+  labelLayer = L.layerGroup(META.districts.map(d => L.marker(d.label, {
+    interactive: false, keyboard: false,
+    icon: L.divIcon({ className: "dlabel-wrap", html: `<div class="dlabel">${d.id}</div>` }),
+  }))).addTo(map);
+  fitSelection();
+}
+function fitSelection() {
+  const sel = META.districts.filter(d => state.districts[d.id]);
+  if (!sel.length || sel.length === 7) { map.fitBounds(HOME, { padding: [10, 10] }); return; }
+  let b = null;
+  distLayer.eachLayer(l => { if (state.districts[l.feature.properties.id]) b = b ? b.extend(l.getBounds()) : L.latLngBounds(l.getBounds().getSouthWest(), l.getBounds().getNorthEast()); });
+  map.fitBounds(b, { padding: [20, 20] });
+}
+function zoomDistrict(id) {
+  activeDistrict = activeDistrict === id ? null : id;
+  if (activeDistrict) {
+    if (!state.districts[id]) { state.districts[id] = true; computeMonthly(); }
+    distLayer.eachLayer(l => { if (l.feature.properties.id === id) map.fitBounds(l.getBounds(), { padding: [20, 20] }); });
+  } else fitSelection();
+  update();
+}
+
+// ---------- sidebar ----------
+const PRESETS = [
+  ["30 days", () => [LAST_DAY - 29, LAST_DAY]],
+  ["90 days", () => [LAST_DAY - 89, LAST_DAY]],
+  ["12 months", () => [LAST_DAY - 364, LAST_DAY]],
+  ["Year to date", () => [isoToDay(META.last.slice(0, 4) + "-01-01"), LAST_DAY]],
+  ...[1, 2].map(k => { const y = +META.last.slice(0, 4) - k; return [String(y), () => [isoToDay(`${y}-01-01`), isoToDay(`${y}-12-31`)]]; }),
+  ["All time", () => [FIRST_DAY, LAST_DAY]],
+];
+function renderPresets() {
+  const el = document.getElementById("presets");
+  el.innerHTML = "";
+  PRESETS.forEach(([name, fn]) => {
+    const [a, b] = fn().map(clampDay);
+    const btn = document.createElement("button");
+    btn.className = "chip"; btn.textContent = name;
+    btn.setAttribute("aria-pressed", a === state.from && b === state.to);
+    btn.onclick = () => setRange(a, b);
+    el.appendChild(btn);
+  });
+}
+function setSeg(id, value) {
+  document.querySelectorAll(`#${id} button`).forEach(b => b.setAttribute("aria-pressed", b.dataset.v === String(value)));
+}
+// resetRange: the value's units change (hex size, measure...), so a custom color range no longer fits
+function bindSeg(id, key, conv = v => v, resetRange = false) {
+  document.querySelectorAll(`#${id} button`).forEach(b => b.onclick = () => {
+    const v = conv(b.dataset.v);
+    if (state[key] === v) return;
+    state[key] = v;
+    if (resetRange) state.range = null;
+    update();
+  });
+}
+
+// monthly histogram (reflects type and district filters, not the time frame)
+let monthly = [];
+function computeMonthly() {
+  monthly = monthStart.map(() => 0);
+  let mi = 0;
+  for (let i = 0; i < N; i++) {
+    while (mi + 1 < monthStart.length && DAY[i] >= monthStart[mi + 1]) mi++;
+    if (state.types[T[i]] && state.districts[D[i]]) monthly[mi]++;
+  }
+}
+const SVGNS = "http://www.w3.org/2000/svg";
+function renderHist() {
+  const svg = document.getElementById("hist");
+  const W = svg.clientWidth || 340, H = 70, n = monthly.length;
+  svg.setAttribute("viewBox", `0 0 ${W} ${H}`);
+  svg.innerHTML = "";
+  const max = Math.max(...monthly, 1), bw = W / n;
+  const a = monthIndexOf(state.from), b = monthIndexOf(state.to);
+  const sel = document.createElementNS(SVGNS, "rect");
+  sel.setAttribute("class", "sel");
+  sel.setAttribute("x", a * bw); sel.setAttribute("width", (b - a + 1) * bw);
+  sel.setAttribute("y", 0); sel.setAttribute("height", H - 12);
+  svg.appendChild(sel);
+  const barAll = cssVar("--bar"), barSel = cssVar("--accent");
+  monthly.forEach((v, i) => {
+    const h = Math.max(1, (v / max) * (H - 16));
+    const r = document.createElementNS(SVGNS, "rect");
+    r.setAttribute("x", i * bw + (bw > 3 ? 0.5 : 0)); r.setAttribute("width", Math.max(bw - (bw > 3 ? 1 : 0), 0.6));
+    r.setAttribute("y", H - 12 - h); r.setAttribute("height", h);
+    r.setAttribute("fill", i >= a && i <= b ? barSel : barAll);
+    svg.appendChild(r);
+  });
+  monthStart.forEach((d, i) => {
+    const t = new Date(EPOCH_MS + d * DAY_MS);
+    if (t.getUTCMonth() !== 0) return;
+    const y = t.getUTCFullYear();
+    if (n > 60 && y % 2) return;
+    const tx = document.createElementNS(SVGNS, "text");
+    tx.setAttribute("x", i * bw + 1); tx.setAttribute("y", H - 1);
+    tx.setAttribute("font-size", "10"); tx.setAttribute("fill", cssVar("--text-3"));
+    tx.textContent = "'" + String(y).slice(2);
+    svg.appendChild(tx);
+  });
+}
+function monthIndexOf(day) { let i = 0; while (i + 1 < monthStart.length && monthStart[i + 1] <= day) i++; return i; }
+function monthAt(evt) {
+  const svg = document.getElementById("hist"), rect = svg.getBoundingClientRect();
+  return Math.min(monthly.length - 1, Math.max(0, Math.floor((evt.clientX - rect.left) / rect.width * monthly.length)));
+}
+const HINT = "Reports per month in the selected districts. Drag across the bars to pick a range.";
+function bindHist() {
+  const svg = document.getElementById("hist");
+  const hint = document.getElementById("histhint");
+  hint.textContent = HINT;
+  let start = null;
+  const rangeFor = (a, b) => {
+    const lo = Math.min(a, b), hi = Math.max(a, b);
+    return [monthStart[lo], hi + 1 < monthStart.length ? monthStart[hi + 1] - 1 : LAST_DAY];
+  };
+  svg.addEventListener("pointerdown", e => { start = monthAt(e); svg.setPointerCapture(e.pointerId); setRange(...rangeFor(start, start)); });
+  svg.addEventListener("pointermove", e => {
+    const m = monthAt(e);
+    if (start !== null) { setRange(...rangeFor(start, m)); return; }
+    const d = new Date(EPOCH_MS + monthStart[m] * DAY_MS);
+    const partial = m === monthly.length - 1 ? " (partial month)" : "";
+    hint.innerHTML = `<b>${MONTHS[d.getUTCMonth()]} ${d.getUTCFullYear()}</b>: ${fmt.format(monthly[m])} reports${partial}`;
+  });
+  const end = () => { start = null; };
+  svg.addEventListener("pointerup", end);
+  svg.addEventListener("pointercancel", end);
+  svg.addEventListener("pointerleave", () => { hint.textContent = HINT; });
+}
+
+function renderTypes() {
+  const el = document.getElementById("types");
+  if (!el.childElementCount) {
+    const GROUPS = { dumping: "Illegal dumping", other: "Other 311 reports" };
+    META.types.forEach((name, i) => {
+      const g = META.typeGroups[i];
+      if (i === 0 || META.typeGroups[i - 1] !== g) {
+        const h = document.createElement("div");
+        h.className = "sub";
+        h.style.margin = i ? "10px 0 2px" : "0 0 2px";
+        h.textContent = GROUPS[g] || g;
+        el.appendChild(h);
+      }
+      const lab = document.createElement("label");
+      lab.className = "chk";
+      lab.innerHTML = `<input type="checkbox" data-i="${i}"><span>${name}</span><span class="n"></span>`;
+      lab.querySelector("input").onchange = e => { state.types[i] = e.target.checked; computeMonthly(); update(); };
+      el.appendChild(lab);
+    });
+  }
+  el.querySelectorAll("label").forEach((lab, i) => {
+    lab.querySelector("input").checked = state.types[i];
+    lab.querySelector(".n").textContent = fmt.format(agg.types[i]);
+  });
+}
+
+function setDistricts(fn) { state.districts = state.districts.map(fn); computeMonthly(); update(); }
+function renderTable() {
+  const tb = document.getElementById("dtable");
+  const maxN = Math.max(...META.districts.map(d => agg.dist[d.id]), 1);
+  const row = (id, name, member, n, area) => {
+    const on = state.districts[id], share = agg.cityTotal ? 100 * n / agg.cityTotal : 0;
+    return `<tr data-id="${id}" class="${on ? "" : "off"} ${activeDistrict === id ? "active" : ""}">
+      <td class="cb"><input type="checkbox" ${on ? "checked" : ""} aria-label="Show ${name} on the map"></td>
+      <td class="dname"><b>${name}</b>${member ? `<span>${member}</span>` : ""}</td>
+      <td>${fmt.format(n)}</td>
+      <td>${fmt1.format(share)}%<span class="sharebar" style="width:${Math.round(40 * n / maxN)}px"></span></td>
+      <td>${area ? fmt.format(Math.round(n / area)) : ""}</td>
+      <td>${fmt1.format(n / agg.months)}</td></tr>`;
+  };
+  let html = META.districts.map(d => row(d.id, `District ${d.id}`, d.member, agg.dist[d.id], d.area_sqmi)).join("");
+  if (agg.dist[0] || state.districts[0]) html += row(0, "Outside districts", "", agg.dist[0], 0);
+  tb.innerHTML = html;
+  tb.querySelectorAll("tr").forEach(tr => {
+    const id = +tr.dataset.id;
+    const cb = tr.querySelector("input");
+    cb.onclick = e => e.stopPropagation();
+    cb.onchange = () => setDistricts((v, i) => i === id ? cb.checked : v);
+    tr.onclick = () => { if (id) zoomDistrict(id); };
+  });
+}
+
+function renderPalettes() {
+  const el = document.getElementById("palettes");
+  if (!el.childElementCount) {
+    Object.entries(PALETTES).forEach(([k, p]) => {
+      const b = document.createElement("button");
+      b.dataset.v = k;
+      b.innerHTML = `<i></i>${p.name}`;
+      b.onclick = () => { state.palette = k; update(); };
+      el.appendChild(b);
+    });
+  }
+  el.querySelectorAll("button").forEach(b => {
+    const p = PALETTES[b.dataset.v].stops, stops = dark ? p.slice().reverse() : p;
+    b.querySelector("i").style.background = `linear-gradient(to right, ${stops.join(",")})`;
+    b.setAttribute("aria-pressed", b.dataset.v === state.palette);
+  });
+}
+
+function renderLegend() {
+  const sc = scaleObj;
+  const unit = state.measure === "month" ? "Reports per month" : "Reports";
+  document.getElementById("legendtitle").textContent = `${unit} per ${state.hex >= 1000 ? "1 km" : state.hex + " m"} hex`;
+  const ramp = document.getElementById("ramp"), ticks = document.getElementById("ticks");
+  if (sc.type === "quantile") {
+    ramp.className = "ramp";
+    ramp.style.background = "";
+    ramp.innerHTML = sc.colors.map(c => `<i style="background:${c}"></i>`).join("");
+    const first = state.measure === "month" ? "> 0" : "≥ 1";
+    ticks.className = "ticks";
+    ticks.innerHTML = [first, ...sc.br.map(numFmt)].map(l => `<span>${l}</span>`).join("");
+  } else {
+    ramp.className = "ramp grad";
+    ramp.innerHTML = "";
+    ramp.style.background = `linear-gradient(to right, ${sc.colors.filter((_, i) => i % 3 === 0 || i === sc.colors.length - 1).join(",")})`;
+    ticks.className = "ticks cont";
+    const us = [0, 0.25, 0.5, 0.75, 1];
+    ticks.innerHTML = us.map((u, i) => {
+      const v = i === 0 ? sc.lo : i === us.length - 1 ? sc.hi : +sc.inv(u).toPrecision(2);
+      return `<span>${i === 0 && sc.below ? "≤" : ""}${numFmt(v)}${i === us.length - 1 && sc.above ? "+" : ""}</span>`;
+    }).join("");
+  }
+}
+
+function renderScaleControls() {
+  const sc = scaleObj, cont = sc.type === "cont";
+  document.getElementById("rangefield").hidden = !cont;
+  document.getElementById("lockfield").hidden = cont;
+  document.getElementById("lock").checked = state.lock;
+  document.getElementById("scaledesc").textContent = SCALE_DESC[state.scale];
+  if (cont) {
+    const smin = document.getElementById("smin"), smax = document.getElementById("smax");
+    if (document.activeElement !== smin) smin.value = +sc.lo.toPrecision(4);
+    if (document.activeElement !== smax) smax.value = +sc.hi.toPrecision(4);
+    document.getElementById("sauto").setAttribute("aria-pressed", sc.auto);
+    const what = "cells";
+    document.getElementById("rangedesc").textContent = sc.auto
+      ? "Auto: 5th- to 98th-percentile cell, so a few extreme blocks don't wash out the rest."
+        + (sc.above ? ` ${fmt.format(sc.above)} ${sc.above === 1 ? what.slice(0, -1) + " is" : what + " are"} above the top and get${sc.above === 1 ? "s" : ""} the top color.` : "")
+        + (sc.below ? ` ${fmt.format(sc.below)} ${sc.below === 1 ? what.slice(0, -1) + " is" : what + " are"} below the bottom and get${sc.below === 1 ? "s" : ""} the bottom color.` : "")
+      : `Custom range, kept when you change the time frame or districts.${sc.above ? ` ${fmt.format(sc.above)} ${sc.above === 1 ? what.slice(0, -1) + " is" : what + " are"} above the top.` : ""}`;
+  }
+  const op = document.getElementById("opacity");
+  op.value = Math.round(state.opacity * 100);
+  document.getElementById("opval").textContent = op.value + "%";
+}
+
+function hexArea(w) { return (SQRT3 / 2) * w * w; }   // flat-to-flat width w
+function selectionName() {
+  const ids = META.districts.filter(d => state.districts[d.id]).map(d => d.id);
+  if (ids.length === 7) return state.districts[0] ? "citywide" : "in all districts";
+  if (!ids.length) return state.districts[0] ? "outside the districts" : "(no districts selected)";
+  return (ids.length === 1 ? "in District " : "in Districts ") + ids.join(", ");
+}
+function update() {
+  agg = aggregate();
+  setSeg("hexsize", state.hex); setSeg("measure", state.measure); setSeg("scale", state.scale);
+  document.getElementById("from").value = dayToIso(state.from);
+  document.getElementById("to").value = dayToIso(state.to);
+  const a = hexArea(state.hex);
+  document.getElementById("hexdesc").textContent =
+    `Each hexagon covers ${a >= 1e6 ? fmt1.format(a / 1e6) + " km²" : fmt.format(Math.round(a)) + " m²"} (${fmt1.format(a / 4046.86)} acres), the same at every zoom level.`;
+  document.getElementById("headline").innerHTML =
+    `<b>${fmt.format(agg.total)}</b> reports ${selectionName()} from <b>${prettyDate(state.from)}</b> to <b>${prettyDate(state.to)}</b> (${fmt.format(agg.days)} days)`;
+
+  scaleObj = buildScale([...agg.bins.values()].map(b => measureOf(b.n)));
+  if (!map.hasLayer(hexLayer)) hexLayer.addTo(map); else hexLayer.redraw();
+  distLayer.setStyle(distStyle);
+  labelLayer.getLayers().forEach((mk, i) => {
+    const d = META.districts[i], el = mk.getElement().querySelector(".dlabel"), on = state.districts[d.id];
+    el.classList.toggle("off", !on);
+    el.textContent = String(d.id);
+  });
+  renderLegend();
+  renderScaleControls();
+  renderPalettes();
+  renderPresets();
+  renderTypes();
+  renderTable();
+  renderHist();
+  writeHash();
+}
+let raf = 0;
+function setRange(a, b) {
+  state.from = clampDay(Math.min(a, b)); state.to = clampDay(Math.max(a, b));
+  if (!raf) raf = requestAnimationFrame(() => { raf = 0; update(); });
+}
+function setOpacity(pct) {
+  state.opacity = pct / 100;
+  document.getElementById("opval").textContent = pct + "%";
+  hexLayer.redraw();
+  writeHash();
+}
+function readRangeInputs() {
+  const lo = parseFloat(document.getElementById("smin").value), hi = parseFloat(document.getElementById("smax").value);
+  if (isNaN(lo) || isNaN(hi) || lo < 0 || hi <= lo) return;
+  state.range = [lo, hi];
+  update();
+}
+
+function renderNotes() {
+  const s = META.sources;
+  document.getElementById("notes").innerHTML = `
+    <h2>About the data</h2>
+    <p>${fmt.format(META.n)} mapped reports filed ${prettyDate(FIRST_DAY)} – ${prettyDate(LAST_DAY)}: every Oakland 311 request whose type is an “Illegal Dumping” category, plus abandoned vehicles, homeless encampments, litter-can problems and bag pick-ups (those start unticked under “Other 311 reports”). ${fmt.format(META.noLocation)} more have no usable location and are left out. Data built ${META.built}.</p>
+    <p>The city’s 311 data has almost no tickets for February–March 2023 (every request type, not just dumping), followed by a spike in April 2023. Comparisons across that window undercount.</p>
+    <p>Counts are reports filed, not dumping events: one pile can draw several reports, and dates are when a ticket was filed.</p>
+    <p>Every report is assigned to a district using the current boundaries (2022 redistricting), including reports filed before 2022. Reports within 150 m of a boundary but just outside every district (shoreline, city edge) go to the nearest district.</p>
+    <p>“Per sq mi” uses each district’s land area: bay and lake water (Census TIGER) is subtracted, which matters most for Districts 3 and 7. District 7’s land still includes the airport.</p>
+    <p>Hexagons are a fixed size on the ground: the grid is laid out in metres, so a 250 m hex covers the same area whether you are zoomed in or out. Hexes along a district edge only count the reports inside the ticked districts.</p>
+    <p>Sources: <a href="${s.tickets}" target="_blank" rel="noopener">Oakland 311 service requests</a>, <a href="${s.districts}" target="_blank" rel="noopener">City of Oakland council districts</a> (OakGIS).</p>`;
+}
+
+// ---------- boot ----------
+(async function () {
+  readHash();
+  try { await loadData(); }
+  catch (e) { document.getElementById("loading").textContent = "Could not unpack the data (this page needs a current browser)."; throw e; }
+  computeMonthly();
+  buildDistricts();
+  bindSeg("hexsize", "hex", Number, true);
+  bindSeg("measure", "measure", v => v, true);
+  bindSeg("scale", "scale");
+  document.getElementById("lock").onchange = e => { state.lock = e.target.checked; update(); };
+  document.getElementById("opacity").oninput = e => setOpacity(+e.target.value);
+  document.getElementById("smin").onchange = readRangeInputs;
+  document.getElementById("smax").onchange = readRangeInputs;
+  document.getElementById("sauto").onclick = () => { state.range = null; update(); };
+  document.getElementById("reset").onclick = () => {
+    Object.assign(state, JSON.parse(JSON.stringify(DEFAULTS)));
+    for (const k in lockedBreaks) delete lockedBreaks[k];
+    activeDistrict = null;
+    map.closePopup();
+    computeMonthly();
+    update();
+    fitSelection();
+  };
+  document.getElementById("dall").onclick = () => setDistricts((v, i) => i > 0 ? true : v);
+  document.getElementById("dnone").onclick = () => setDistricts(() => false);
+  document.getElementById("from").onchange = e => { const d = isoToDay(e.target.value); if (!isNaN(d)) setRange(d, Math.max(d, state.to)); };
+  document.getElementById("to").onchange = e => { const d = isoToDay(e.target.value); if (!isNaN(d)) setRange(Math.min(d, state.from), d); };
+  bindHist();
+  renderNotes();
+  // Advanced mode: a per-viewer preference, remembered in this browser only
+  const adv = document.getElementById("advtoggle"), advBox = document.getElementById("advanced");
+  try { adv.checked = localStorage.getItem("councilMapAdvanced") === "1"; } catch (e) {}
+  advBox.hidden = !adv.checked;
+  adv.onchange = () => {
+    advBox.hidden = !adv.checked;
+    try { localStorage.setItem("councilMapAdvanced", adv.checked ? "1" : "0"); } catch (e) {}
+  };
+  update();
+  document.getElementById("loading").remove();
+  addEventListener("resize", () => renderHist());
+})();
+</script>
+</body>
+</html>
