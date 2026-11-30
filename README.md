@@ -14,7 +14,7 @@ Council districts as a hex heat map, for any time frame you choose.
   is subtracted), and the monthly average.
 - **District filter.** Tick districts in the table to show them on the map (District 6 only by
   default). The table always lists every district so you can compare.
-- **Colors.** Scale: linear (default), square root, log or quantile. Range: automatic (5th to 98th
+- **Colors.** Scale: linear (default), square root, log or quantile. Range: automatic (10th to 98th
   percentile hex) or your own min/max, which stays put as you change the time frame.
   Palettes: Viridis (default), Blue, Heat, Magma. Opacity slider (40% default).
 - **Report types.** All illegal-dumping types are on by default. Abandoned vehicles, homeless

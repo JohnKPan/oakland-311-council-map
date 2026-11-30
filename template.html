@@ -475,14 +475,14 @@ function computeBreaks(values) {
   return out;
 }
 const classOf = (v, br) => { let c = 0; while (c < br.length && v >= br[c]) c++; return c; };
-// Auto range: 5th to 98th percentile of the occupied cells, so a few extreme blocks don't wash out
+// Auto range: 10th to 98th percentile of the occupied cells, so a few extreme blocks don't wash out
 // the rest (anything outside shows in the end colors).
 function autoRange(values) {
   const pos = values.filter(v => v > 0).sort((a, b) => a - b);
   if (!pos.length) return [state.scale === "log" ? 1 : 0, 1];
   const pct = p => pos[Math.floor(p * (pos.length - 1))];
   let hi = niceCeil(pct(0.98));
-  let lo = niceFloor(pct(0.05));
+  let lo = niceFloor(pct(0.10));
   if (hi <= lo) hi = niceCeil(lo * 2 || 1);
   return [lo, hi];
 }
@@ -1008,7 +1008,7 @@ function renderScaleControls() {
     document.getElementById("sauto").setAttribute("aria-pressed", sc.auto);
     const what = "cells";
     document.getElementById("rangedesc").textContent = sc.auto
-      ? "Auto: 5th- to 98th-percentile cell, so a few extreme blocks don't wash out the rest."
+      ? "Auto: 10th- to 98th-percentile cell, so a few extreme blocks don't wash out the rest."
         + (sc.above ? ` ${fmt.format(sc.above)} ${sc.above === 1 ? what.slice(0, -1) + " is" : what + " are"} above the top and get${sc.above === 1 ? "s" : ""} the top color.` : "")
         + (sc.below ? ` ${fmt.format(sc.below)} ${sc.below === 1 ? what.slice(0, -1) + " is" : what + " are"} below the bottom and get${sc.below === 1 ? "s" : ""} the bottom color.` : "")
       : `Custom range, kept when you change the time frame or districts.${sc.above ? ` ${fmt.format(sc.above)} ${sc.above === 1 ? what.slice(0, -1) + " is" : what + " are"} above the top.` : ""}`;
