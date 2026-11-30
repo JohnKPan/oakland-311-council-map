@@ -66,7 +66,6 @@ TYPES = [
     ("Green waste", "dumping", True),
     ("Other dumping", "dumping", True),
     ("Abandoned vehicle", "other", False),
-    ("Volunteer community bag pick-up", "other", False),
     ("Overflowing litter can", "other", False),
     ("Homeless encampment", "other", False),
     ("Broken litter can", "other", False),
@@ -77,12 +76,10 @@ OTHER_DESCRIPTIONS = {
     "Parking - Abandoned Vehicle": 4,
     "Parking - Abandoned Vehicle - Burned": 4,
     "Oakland Police - Abandoned Auto": 4,
-    "Volunteer - Community Bag Pick Up": 5,
-    "Volunteer - Community Bag Pick Up - Team Oakland": 5,
-    "Litter - Street Litter Container - Overflowing/Mis": 6,
-    "Homeless Encampment": 7,
-    "Litter - Street Litter Container - Broken": 8,
-    "Litter - Green Bag Pickup": 9,
+    "Litter - Street Litter Container - Overflowing/Mis": 5,
+    "Homeless Encampment": 6,
+    "Litter - Street Litter Container - Broken": 7,
+    "Litter - Green Bag Pickup": 8,
 }
 
 
@@ -215,6 +212,9 @@ def main() -> None:
             dupes += 1
             continue
         seen.add(rid)
+        desc = r["description"]
+        if desc not in OTHER_DESCRIPTIONS and "illegal dumping" not in desc.lower():
+            continue  # a type no longer in the list (e.g. from an older cache)
         try:
             d = dt.date.fromisoformat(r["datetimeinit"][:10])
         except ValueError:
@@ -231,7 +231,7 @@ def main() -> None:
         days.append((d - EPOCH).days)
         lons.append(lon)
         lats.append(lat)
-        types.append(type_code(r["description"]))
+        types.append(type_code(desc))
         rids.append(int(rid))
 
     lon = np.array(lons)

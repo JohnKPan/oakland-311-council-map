@@ -18,8 +18,7 @@ Council districts as a hex heat map, for any time frame you choose.
   percentile hex) or your own min/max, which stays put as you change the time frame.
   Palettes: Viridis (default), Blue, Heat, Magma. Opacity slider (40% default).
 - **Report types.** All illegal-dumping types are on by default. Abandoned vehicles, homeless
-  encampments, overflowing and broken litter cans, volunteer community bag pick-ups and green bag
-  pick-ups are included but start unticked (edit `TYPES` / `OTHER_DESCRIPTIONS` in the build script
+  encampments, overflowing and broken litter cans and green bag pick-ups are included but start unticked (edit `TYPES` / `OTHER_DESCRIPTIONS` in the build script
   to change the list).
 - **Advanced mode.** By default the sidebar shows only the time frame, the district table and the
   color legend. The "Advanced mode" checkbox reveals hex size, colors, report types and the data
