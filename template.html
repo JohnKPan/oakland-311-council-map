@@ -625,7 +625,7 @@ function hexInfo(b) {
     <div class="sub" style="margin:2px 0 6px">${state.hex >= 1000 ? state.hex / 1000 + " km" : state.hex + " m"} hex · ${prettyDate(state.from)} – ${prettyDate(state.to)}</div>${lines}`;
 }
 let popupOpen = false;
-const DOT_ZOOM = 19;   // individual report dots appear from this zoom in
+const DOT_ZOOM = 18;   // individual report dots appear from this zoom in
 // The report dot (if any) under a screen point
 function dotAt(cp) {
   if (map.getZoom() < DOT_ZOOM || !hexLayer.dots) return null;
